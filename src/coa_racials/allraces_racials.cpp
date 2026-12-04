@@ -1,5 +1,5 @@
-// Racials of CoA Custom's newer races (1.9.9 AllRaces v12, V2 Gilgoblin) whose working needs code. CoA Custom's own
-// code for them is not published (its worldserver.exe has it), so these are written anew from their tooltips.
+// Racials of CoA Custom's newer races (1.9.9 AllRaces v12, V2 Gilgoblin, V2.0.7 Quillboar/Tortollan) whose working needs
+// code. Written from their tooltips, or after CoA Custom's own server code where it is published (own.8: tsq_racials.cpp).
 
 #include "CellImpl.h"
 #include "GridNotifiers.h"
@@ -221,8 +221,55 @@ class spell_snagtooth_roar : public SpellScript
     }
 };
 
+// Quillboar (race 108, CoA Custom V2.0.7), Bristling Retaliation (15001084): the Warrior's Retaliation for 3 sec, as CoA
+// Custom's server does it (its proc and counterattack stay the Warrior's).
+class spell_quillboar_retaliation : public SpellScript
+{
+    PrepareSpellScript(spell_quillboar_retaliation);
+
+    static constexpr uint32 Retaliation = 20230;
+    static constexpr int32 Duration = 3000;
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+        caster->CastSpell(caster, Retaliation, true);
+        if (Aura* aura = caster->GetAura(Retaliation, caster->GetGUID()))
+        {
+            aura->SetMaxDuration(Duration);
+            aura->SetDuration(Duration);
+        }
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_quillboar_retaliation::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// Tortollan (race 126, CoA Custom V2.0.7), Child of the Tides (15001261): its swim speed (effect 1) only out of combat.
+class tortollan_child_of_the_tides : public PlayerScript
+{
+public:
+    tortollan_child_of_the_tides() : PlayerScript("tortollan_child_of_the_tides",
+        { PLAYERHOOK_ON_PLAYER_ENTER_COMBAT, PLAYERHOOK_ON_PLAYER_LEAVE_COMBAT }) { }
+
+    static void Set(Player* player, bool combat)
+    {
+        if (AuraEffect* swim = player->GetAuraEffect(15001261, EFFECT_1))
+            swim->ChangeAmount(combat ? 0 : swim->GetSpellInfo()->Effects[EFFECT_1].CalcValue(player));
+    }
+
+    void OnPlayerEnterCombat(Player* player, Unit* /*enemy*/) override { Set(player, true); }
+    void OnPlayerLeaveCombat(Player* player) override { Set(player, false); }
+};
+
 void AddSC_allraces_racials()
 {
+    RegisterSpellScript(spell_quillboar_retaliation);
+    new tortollan_child_of_the_tides();
     RegisterSpellScript(spell_titan_aegis);
     RegisterSpellScript(spell_fungarian_sporebloom_pulse);
     RegisterSpellScript(spell_gilgoblin_current_rider);
