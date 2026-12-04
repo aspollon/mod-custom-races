@@ -28,10 +28,10 @@ index d03fcb62..05469666 100644
      if (std::find(CORE_EXTENSION_OPCODES.begin(), CORE_EXTENSION_OPCODES.end(), opcode) !=
          CORE_EXTENSION_OPCODES.end())
 diff --git a/src/server/database/Database/Implementation/CharacterDatabase.cpp b/src/server/database/Database/Implementation/CharacterDatabase.cpp
-index 9ba68ed0..2453ff7e 100644
+index b20635a..c7ad6ed 100644
 --- a/src/server/database/Database/Implementation/CharacterDatabase.cpp
 +++ b/src/server/database/Database/Implementation/CharacterDatabase.cpp
-@@ -256,6 +256,24 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+@@ -308,6 +308,24 @@ void CharacterDatabaseConnection::DoPrepareStatements()
                       "LEFT JOIN character_ascension_state AS cas ON cas.guid = c.guid "
                       "WHERE c.account = ? AND c.deleteInfos_Name IS NULL AND (cas.active IS NULL OR cas.active <> 0) "
                       "ORDER BY COALESCE(c.order, c.guid)", CONNECTION_ASYNC);
@@ -318,10 +318,10 @@ index e87a16f2..9ebbfa68 100644
              // caster client send data at target visibility change (adding to
              // client)
 diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
-index 3fe5eb1f..fe0e0792 100644
+index 036dc3f..527867d 100644
 --- a/src/server/game/Handlers/CharacterHandler.cpp
 +++ b/src/server/game/Handlers/CharacterHandler.cpp
-@@ -219,6 +219,19 @@ bool LoginQueryHolder::Initialize()
+@@ -230,6 +230,19 @@ bool LoginQueryHolder::Initialize()
      stmt->SetData(0, rawGUID);
      res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_OFFLINE_ACHIEVEMENTS_UPDATES, stmt);
  
@@ -338,10 +338,10 @@ index 3fe5eb1f..fe0e0792 100644
 +    stmt->SetData(0, rawGUID);
 +    res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_FORM_LOOK, stmt);
 +
-     return res;
- }
+     uint32 const guidCounter = m_guid.GetCounter();
  
-@@ -239,6 +252,123 @@ namespace
+     stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_REPUTATIONS);
+@@ -277,6 +290,123 @@ namespace
      }
  }
  
@@ -465,7 +465,7 @@ index 3fe5eb1f..fe0e0792 100644
  uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
  {
      std::lock_guard<std::mutex> guard(sCreatedExtraLock);
-@@ -250,8 +380,36 @@ uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
+@@ -288,8 +418,36 @@ uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
      return value;
  }
  
@@ -503,7 +503,7 @@ index 3fe5eb1f..fe0e0792 100644
      WorldPacket data(SMSG_CHAR_ENUM, 100);                  // we guess size
  
      uint8 num = 0;
-@@ -275,6 +433,24 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
+@@ -313,6 +471,24 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
              {
                  _legitCharacters.insert(guid);
                  ++num;
@@ -528,7 +528,7 @@ index 3fe5eb1f..fe0e0792 100644
                  uint64 const extra = (*result)[result->GetFieldCount() - 1].Get<uint64>();
                  switch (ExtraAppearanceKind((*result)[2].Get<uint8>()))
                  {
-@@ -304,6 +480,21 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
+@@ -342,6 +518,21 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
          data.append(extraWide);
          data << extraWideCount << uint32(0x32455848);   // HXE2
      }
@@ -550,7 +550,7 @@ index 3fe5eb1f..fe0e0792 100644
  
      SendPacket(&data);
  }
-@@ -322,7 +513,27 @@ void WorldSession::HandleCharEnumOpcode(WorldPacket& /*recvData*/)
+@@ -360,7 +551,27 @@ void WorldSession::HandleCharEnumOpcode(WorldPacket& /*recvData*/)
      stmt->SetData(0, PET_SAVE_AS_CURRENT);
      stmt->SetData(1, GetAccountId());
  
@@ -579,7 +579,7 @@ index 3fe5eb1f..fe0e0792 100644
  }
  
  void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
-@@ -340,6 +551,26 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -378,6 +589,26 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
               >> createInfo->FacialHair
               >> createInfo->OutfitId;
  
@@ -606,7 +606,7 @@ index 3fe5eb1f..fe0e0792 100644
      // mod-custom-races: a race of EsteriaAppearance.dll keeps more of its looks: Highmountain Tauren and Earthen a sixth
      // byte (the outfit byte, unused by the core), Haranir a 64-bit number and the mark HRC1 after the packet. A game
      // client without the DLL sends neither; the character then has the first choice of each.
-@@ -686,6 +917,23 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -724,6 +955,23 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
              newChar->SaveToDB(characterTransaction, true, false);
              createInfo->CharCount++;
  
@@ -630,7 +630,7 @@ index 3fe5eb1f..fe0e0792 100644
              LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_REP_REALM_CHARACTERS);
              stmt->SetData(0, createInfo->CharCount);
              stmt->SetData(1, GetAccountId());
-@@ -1821,6 +2069,16 @@ void WorldSession::HandleCharCustomize(WorldPacket& recvData)
+@@ -1885,6 +2133,16 @@ void WorldSession::HandleCharCustomize(WorldPacket& recvData)
               >> customizeInfo->FacialHair
               >> customizeInfo->Face;
  
@@ -647,7 +647,7 @@ index 3fe5eb1f..fe0e0792 100644
      // mod-custom-races: EsteriaAppearance.dll appends the looks beyond the five stock bytes.
      // The stock client ends here; only the patched client sends this extension.
      uint32 const extraSize = recvData.size() - recvData.rpos();
-@@ -1928,6 +2186,8 @@ void WorldSession::HandleCharCustomizeCallback(std::shared_ptr<CharacterCustomiz
+@@ -1992,6 +2250,8 @@ void WorldSession::HandleCharCustomizeCallback(std::shared_ptr<CharacterCustomiz
  
      /// Customize
      Player::Customize(customizeInfo.get(), trans);
@@ -656,7 +656,7 @@ index 3fe5eb1f..fe0e0792 100644
  
      /// Name Change and update atLogin flags
      {
-@@ -2131,6 +2391,90 @@ void WorldSession::HandleEquipmentSetUse(WorldPacket& recvData)
+@@ -2195,6 +2455,90 @@ void WorldSession::HandleEquipmentSetUse(WorldPacket& recvData)
      SendPacket(&data);
  }
  
@@ -747,7 +747,7 @@ index 3fe5eb1f..fe0e0792 100644
  void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
  {
      std::shared_ptr<CharacterFactionChangeInfo> factionChangeInfo = std::make_shared<CharacterFactionChangeInfo>();
-@@ -2155,6 +2499,14 @@ void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
+@@ -2219,6 +2563,14 @@ void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
               >> factionChangeInfo->Face
               >> factionChangeInfo->Race;
  
@@ -762,7 +762,7 @@ index 3fe5eb1f..fe0e0792 100644
      // pussywizard:
      if (ObjectAccessor::FindConnectedPlayer(factionChangeInfo->Guid) || sWorldSessionMgr->FindOfflineSessionForCharacterGUID(factionChangeInfo->Guid.GetCounter()))
      {
-@@ -2785,6 +3137,9 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
+@@ -2831,6 +3183,9 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
      stmt->SetData(1, lowGuid);
      trans->Append(stmt);
  

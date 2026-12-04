@@ -76,10 +76,10 @@ index a59ccc5d..9e0c4960 100644
          return false;
  
 diff --git a/src/server/database/Database/Implementation/CharacterDatabase.cpp b/src/server/database/Database/Implementation/CharacterDatabase.cpp
-index 953e78d7..ef412dd5 100644
+index f1720cf..b20635a 100644
 --- a/src/server/database/Database/Implementation/CharacterDatabase.cpp
 +++ b/src/server/database/Database/Implementation/CharacterDatabase.cpp
-@@ -238,7 +238,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+@@ -302,7 +302,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
      PrepareStatement(CHAR_SEL_BANINFO_LIST, "SELECT bandate, unbandate, bannedby, banreason FROM character_banned WHERE guid = ? ORDER BY unbandate", CONNECTION_SYNCH);
      PrepareStatement(CHAR_SEL_BANNED_NAME, "SELECT characters.name FROM characters, character_banned WHERE character_banned.guid = ? AND character_banned.guid = characters.guid", CONNECTION_SYNCH);
      PrepareStatement(CHAR_SEL_ENUM, "SELECT c.guid, c.name, c.race, c.class, c.gender, c.skin, c.face, c.hairStyle, c.hairColor, c.facialStyle, c.level, c.zone, c.map, c.position_x, c.position_y, c.position_z, "
@@ -88,7 +88,7 @@ index 953e78d7..ef412dd5 100644
                       "FROM characters AS c LEFT JOIN character_pet AS cp ON c.guid = cp.owner AND cp.slot = ? LEFT JOIN guild_member AS gm ON c.guid = gm.guid "
                       "LEFT JOIN character_banned AS cb ON c.guid = cb.guid AND cb.active = 1 "
                       "LEFT JOIN character_ascension_state AS cas ON cas.guid = c.guid "
-@@ -246,7 +246,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+@@ -310,7 +310,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
                       "ORDER BY COALESCE(c.order, c.guid)", CONNECTION_ASYNC);
      PrepareStatement(CHAR_SEL_ENUM_DECLINED_NAME, "SELECT c.guid, c.name, c.race, c.class, c.gender, c.skin, c.face, c.hairStyle, c.hairColor, c.facialStyle, c.level, c.zone, c.map, "
                       "c.position_x, c.position_y, c.position_z, gm.guildid, c.playerFlags, c.at_login, cp.entry, cp.modelid, cp.level, c.equipmentCache, "
@@ -97,7 +97,7 @@ index 953e78d7..ef412dd5 100644
                       "LEFT JOIN character_declinedname AS cd ON c.guid = cd.guid LEFT JOIN guild_member AS gm ON c.guid = gm.guid "
                       "LEFT JOIN character_banned AS cb ON c.guid = cb.guid AND cb.active = 1 "
                       "LEFT JOIN character_ascension_state AS cas ON cas.guid = c.guid "
-@@ -274,7 +274,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
+@@ -338,7 +338,7 @@ void CharacterDatabaseConnection::DoPrepareStatements()
                       "resettalents_time, trans_x, trans_y, trans_z, trans_o, transguid, extra_flags, stable_slots, at_login, zone, online, death_expire_time, taxi_path, instance_mode_mask, "
                       "arenaPoints, totalHonorPoints, todayHonorPoints, yesterdayHonorPoints, totalKills, todayKills, yesterdayKills, chosenTitle, knownCurrencies, watchedFaction, drunk, "
                       "health, power1, power2, power3, power4, power5, power6, power7, instance_id, talentGroupsCount, activeTalentGroup, exploredZones, equipmentCache, ammoId, "
@@ -128,6 +128,19 @@ index 19cdb5b7..896f6967 100644
              {
                  LOG_ERROR("sql.sql", "Table `achievement_criteria_data` (Entry: {} Type: {}) for data type ACHIEVEMENT_CRITERIA_DATA_TYPE_S_PLAYER_CLASS_RACE ({}) has non-existing race in value2 ({}), ignored.",
                                   criteria->ID, criteria->requiredType, dataType, classRace.race_id);
+diff --git a/src/server/game/AuctionHouse/AuctionHouseMgr.cpp b/src/server/game/AuctionHouse/AuctionHouseMgr.cpp
+index 2be9b6e..1a0ab4c 100644
+--- a/src/server/game/AuctionHouse/AuctionHouseMgr.cpp
++++ b/src/server/game/AuctionHouse/AuctionHouseMgr.cpp
+@@ -96,7 +96,7 @@ bool AuctionHouseMgr::HasAuctionsBlockingFactionChange(ObjectGuid playerGuid, ui
+         return false;
+ 
+     AuctionHouseObject* factionAuctions =
+-        ((1 << (race - 1)) & sRaceMgr->GetAllianceRaceMask()) ? &_allianceAuctions : &_hordeAuctions;
++        (RaceMaskOf(race) & sRaceMgr->GetAllianceRaceMask()) ? &_allianceAuctions : &_hordeAuctions;
+ 
+     for (AuctionHouseObject* auctionHouse : { &_neutralAuctions, factionAuctions })
+         for (auto const& [auctionId, auction] : auctionHouse->GetAuctions())
 diff --git a/src/server/game/DataStores/DBCStores.cpp b/src/server/game/DataStores/DBCStores.cpp
 index 4704b206..9defa14d 100644
 --- a/src/server/game/DataStores/DBCStores.cpp
@@ -439,19 +452,19 @@ index 05aa2c41..c5b6835f 100644
  
      for (int i = 0; i < 4; i++)
 diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
-index c9a250b6..8570fcf9 100644
+index fce3f38..45ef9ae 100644
 --- a/src/server/game/Handlers/CharacterHandler.cpp
 +++ b/src/server/game/Handlers/CharacterHandler.cpp
-@@ -65,6 +65,8 @@
+@@ -66,6 +66,8 @@
  #include "WorldPacket.h"
  #include "WorldSession.h"
  #include "WorldSessionMgr.h"
 +#include <mutex>
 +#include <unordered_map>
  
- LoginQueryHolder::LoginQueryHolder(uint32 accountId, ObjectGuid guid) : m_accountId(accountId), m_guid(guid)
+ namespace
  {
-@@ -220,11 +222,45 @@ bool LoginQueryHolder::Initialize()
+@@ -258,11 +260,45 @@ bool LoginQueryHolder::Initialize()
      return res;
  }
  
@@ -497,7 +510,7 @@ index c9a250b6..8570fcf9 100644
  
      data << num;
  
-@@ -239,11 +275,35 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
+@@ -277,11 +313,35 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
              {
                  _legitCharacters.insert(guid);
                  ++num;
@@ -533,7 +546,7 @@ index c9a250b6..8570fcf9 100644
  
      SendPacket(&data);
  }
-@@ -280,6 +340,31 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -318,6 +378,31 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
               >> createInfo->FacialHair
               >> createInfo->OutfitId;
  
@@ -565,7 +578,7 @@ index c9a250b6..8570fcf9 100644
      if (createInfo->Class == 10 && IsAscensionCompatEnabled() &&
          sConfigMgr->GetOption<bool>("CoA.MapClass10ToWarrior", false))
      {
-@@ -336,7 +421,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -374,7 +459,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
      if (!HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_RACEMASK))
      {
          uint32 raceMaskDisabled = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_RACEMASK);
@@ -574,16 +587,7 @@ index c9a250b6..8570fcf9 100644
          {
              SendCharCreate(CHAR_CREATE_DISABLED);
              return;
-@@ -2123,7 +2208,7 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
- 
-         for (uint8 i = 0; i < 2; ++i) // check both neutral and faction-specific AH
-         {
--            AuctionHouseObject* auctionHouse = sAuctionMgr->GetAuctionsMap(i == 0 ? 0 : (((1 << (playerData->Race - 1)) & sRaceMgr->GetAllianceRaceMask()) ? 12 : 29));
-+            AuctionHouseObject* auctionHouse = sAuctionMgr->GetAuctionsMap(i == 0 ? 0 : ((RaceMaskOf(playerData->Race) & sRaceMgr->GetAllianceRaceMask()) ? 12 : 29));
- 
-             for (auto const& [auID, Aentry] : auctionHouse->GetAuctions())
-             {
-@@ -2172,7 +2257,7 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
+@@ -2219,7 +2304,7 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
      if (!HasPermission(rbac::RBAC_PERM_SKIP_CHECK_CHARACTER_CREATION_RACEMASK))
      {
          uint32 raceMaskDisabled = sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_RACEMASK);
