@@ -1678,9 +1678,79 @@ class spell_centaur_gallop_aura : public AuraScript
     }
 };
 
+
+// Dreamtalon, Call of the Pack (15000645): two hatchlings fight for the caster for 30 sec; Pack Frenzy (15000646)
+// hastes the caster while one of them lives. Names as in CoA Custom 2.0.8's 70_dreamtalon.sql.
+enum DreamtalonPack : uint32
+{
+    SPELL_DREAMTALON_FRENZY   = 15000646,
+    NPC_DREAMTALON_AZURE      = 15000950,
+    NPC_DREAMTALON_VERDANT    = 15000951,
+    DREAMTALON_PACK_MS        = 30000,
+};
+
+class spell_dreamtalon_call : public SpellScript
+{
+    PrepareSpellScript(spell_dreamtalon_call);
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* victim = caster->GetVictim();
+        // Guardians follow and defend their owner (properties 61, as Feral Spirit and the like use)
+        SummonPropertiesEntry const* guardian = sSummonPropertiesStore.LookupEntry(61);
+        bool any = false;
+        for (auto [entry, angle] : { std::pair<uint32, float>{ NPC_DREAMTALON_AZURE, float(M_PI_2) },
+                                     std::pair<uint32, float>{ NPC_DREAMTALON_VERDANT, float(-M_PI_2) } })
+        {
+            Position pos = caster->GetFirstCollisionPosition(2.0f, angle);
+            TempSummon* pup = caster->SummonCreature(entry, pos, TEMPSUMMON_TIMED_DESPAWN, DREAMTALON_PACK_MS, 0, guardian);
+            if (!pup)
+                continue;
+            any = true;
+            pup->SetFaction(caster->GetFaction());
+            pup->SetLevel(caster->GetLevel());
+            if (victim && pup->IsValidAttackTarget(victim))
+                pup->AI()->AttackStart(victim);
+        }
+        if (any)
+            caster->CastSpell(caster, SPELL_DREAMTALON_FRENZY, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(spell_dreamtalon_call::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// Pack Frenzy ends with the last hatchling (its third effect ticks every second).
+class spell_dreamtalon_frenzy : public AuraScript
+{
+    PrepareAuraScript(spell_dreamtalon_frenzy);
+
+    void Tick(AuraEffect const* /*aurEff*/)
+    {
+        Unit* target = GetTarget();
+        std::list<Creature*> pack;
+        target->GetAllMinionsByEntry(pack, NPC_DREAMTALON_AZURE);
+        target->GetAllMinionsByEntry(pack, NPC_DREAMTALON_VERDANT);
+        for (Creature* pup : pack)
+            if (pup->IsAlive())
+                return;
+        Remove();
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(spell_dreamtalon_frenzy::Tick, EFFECT_2, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
+
 void AddSC_race_racials()
 {
     RegisterSpellScript(spell_centaur_gallop);
+    RegisterSpellScript(spell_dreamtalon_call);
+    RegisterSpellScript(spell_dreamtalon_frenzy);
     RegisterSpellScript(spell_centaur_gallop_aura);
     RegisterSpellScript(spell_race_scaled_damage);
     RegisterSpellScript(spell_race_scaled_heal);
