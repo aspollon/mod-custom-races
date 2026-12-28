@@ -677,6 +677,19 @@ UPDATE tsq_copy SET ID = 15000565, SpellIconID = 4993, Name_Lang_enUS = 'Take Wi
 INSERT INTO spell_dbc SELECT * FROM tsq_copy;
 DROP TEMPORARY TABLE tsq_copy;
 DELETE FROM spell_script_names WHERE spell_id = 15001084 OR ScriptName = 'spell_quillboar_retaliation';
-INSERT INTO spell_script_names (spell_id, ScriptName) VALUES (15001084, 'spell_quillboar_retaliation');
+-- (one row per line: AFK Realm reads the bindings from here line by line)
+INSERT INTO spell_script_names (spell_id, ScriptName) VALUES
+(15001084, 'spell_quillboar_retaliation');
 DELETE FROM spell_script_names WHERE spell_id = 15000565;
-INSERT INTO spell_script_names (spell_id, ScriptName) VALUES (15000565, 'spell_kyrian_hover');
+INSERT INTO spell_script_names (spell_id, ScriptName) VALUES
+(15000565, 'spell_kyrian_hover');
+
+-- CoA Custom V2.0.8 (files/sql/70_dreamtalon.sql): the scripts of the Dreamtalon's (race 64) racials. Their spell rows
+-- come from that file or the client; without these bindings Call of the Pack summons nothing and Dream Chase runs on in a
+-- fight.
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (15000645,15000646,15000647);
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(15000645,'spell_dreamtalon_call'),
+(15000646,'spell_dreamtalon_frenzy'),
+(15000647,'spell_centaur_gallop'),
+(15000647,'spell_centaur_gallop_aura');

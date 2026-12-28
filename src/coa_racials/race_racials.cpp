@@ -1316,7 +1316,16 @@ class race_racials_player : public PlayerScript
 public:
     race_racials_player() : PlayerScript("race_racials_player", {
         PLAYERHOOK_ON_LOGIN, PLAYERHOOK_ON_PLAYER_JUST_DIED, PLAYERHOOK_ON_GIVE_EXP,
-        PLAYERHOOK_ON_BEFORE_LOOT_MONEY, PLAYERHOOK_ON_BEFORE_UPDATE, PLAYERHOOK_ON_GOSSIP_SELECT, PLAYERHOOK_ON_LOOT_ITEM }) { }
+        PLAYERHOOK_ON_BEFORE_LOOT_MONEY, PLAYERHOOK_ON_BEFORE_UPDATE, PLAYERHOOK_ON_GOSSIP_SELECT, PLAYERHOOK_ON_LOOT_ITEM,
+        PLAYERHOOK_ON_PLAYER_ENTER_COMBAT }) { }
+
+    // Gallop (Centaur) and Dream Chase (Dreamtalon) end with the first blow, whatever the spell's own row checks.
+    void OnPlayerEnterCombat(Player* player, Unit* /*enemy*/) override
+    {
+        for (uint32 run : { 14001006u, 15000647u })
+            if (player->HasAura(run))
+                player->RemoveAurasDueToSpell(run);
+    }
 
     void OnPlayerLogin(Player* player) override
     {
@@ -1627,7 +1636,7 @@ public:
     }
 };
 
-// Centaur Gallop (14001006): casting it again while it is active takes it off, like dismounting.
+// Centaur Gallop (14001006) and the Dreamtalon's Dream Chase (15000647): casting it again while it is active takes it off, like dismounting.
 class spell_centaur_gallop : public SpellScript
 {
     PrepareSpellScript(spell_centaur_gallop);

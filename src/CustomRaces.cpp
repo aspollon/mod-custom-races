@@ -564,6 +564,30 @@ namespace
         WorldDatabase.DirectExecute("DELETE FROM `coa_client_spell_description` WHERE `ID` = {}", spell);
     }
 
+    /// Racials that do nothing without their script. Giving a racial back takes its spell_script_names rows with it, and
+    /// the racial files of AFK Realm up to 1.3.122 did not carry these: Call of the Pack summoned nothing, Dream Chase
+    /// ran on in a fight, Bristling Retaliation did not strike back, Savage Bite did not bleed. Runs before the core
+    /// reads the table, only for spells a race that is on really has.
+    void BindRacialScripts()
+    {
+        struct Binding { uint32 Racial, Spell; char const* Script; };
+        static Binding const bindings[] =
+        {
+            { 15000645, 15000645, "spell_dreamtalon_call" },
+            { 15000645, 15000646, "spell_dreamtalon_frenzy" },
+            { 15000647, 15000647, "spell_centaur_gallop" },
+            { 15000647, 15000647, "spell_centaur_gallop_aura" },
+            { 14001006, 14001006, "spell_centaur_gallop" },
+            { 14001006, 14001006, "spell_centaur_gallop_aura" },
+            { 15001084, 15001084, "spell_quillboar_retaliation" },
+            { 110920, 110920, "spell_race_scaled_bleed" },
+            { 110920, 110920, "spell_race_scaled_damage" },
+        };
+        for (Binding const& b : bindings)
+            WorldDatabase.DirectExecute("INSERT IGNORE INTO `spell_script_names` (`spell_id`, `ScriptName`) "
+                "SELECT {}, '{}' FROM `custom_races_racials` WHERE `spell` = {} LIMIT 1", b.Spell, b.Script, b.Racial);
+    }
+
     /// Runs the racial files of the races that are on and keeps their spells in `custom_races_racials`; the rows of
     /// races that are off, gone from the settings or no longer in their file are taken back out. Without a server data
     /// folder nothing is touched on either side - a wrong path must not throw the rows away.
@@ -666,6 +690,8 @@ namespace
             for (uint32 spell : pair.second.Spells)
                 WorldDatabase.DirectExecute("REPLACE INTO `custom_races_racials` (`race`, `spell`) VALUES ({}, {})", pair.first, spell);
         }
+
+        BindRacialScripts();
 
         if (taken || dropped)
             LOG_INFO("module", "mod-custom-races: racial rows of {} race(s) taken over from {}, {} spell(s) given back", taken, dir.string(), dropped);
