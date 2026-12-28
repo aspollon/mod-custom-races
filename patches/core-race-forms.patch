@@ -96,7 +96,7 @@ index b8759ff3..c2326fd2 100644
                  Corpse::DeleteFromDB(playerGuid, trans);
  
                  sScriptMgr->OnPlayerDeleteFromDB(trans, lowGuid);
-@@ -12815,8 +12822,127 @@ void Player::SendInitialPacketsBeforeAddToMap()
+@@ -12815,8 +12822,146 @@ void Player::SendInitialPacketsBeforeAddToMap()
          SendInitialActionButtons();
  }
  
@@ -180,21 +180,40 @@ index b8759ff3..c2326fd2 100644
 +
 +bool Player::ToggleRetailForm()
 +{
-+    if (!_hasRetailLook || !_hasParkedLook)
-+        return false;
-+
-+    CharacterRetailLook::Look active, parked;
-+    if (!CharacterRetailLook::ReadPayload(_retailLook.data(), _retailLook.size(), active)
-+        || !CharacterRetailLook::ReadPayload(_parkedLook.data(), _parkedLook.size(), parked))
-+        return false;
-+
 +    uint8 const first = CharacterRetailLook::FirstFormForRace(getRace());
-+    uint8 const second = static_cast<uint8>(first + 1);
-+    bool const formsMatch = (active.form == first && parked.form == second)
-+        || (active.form == second && parked.form == first);
-+    if (!first || !formsMatch || active.race != getRace() || parked.race != getRace()
-+        || active.sex != getGender() || parked.sex != getGender())
++    if (!first)
 +        return false;
++    uint8 const second = static_cast<uint8>(first + 1);
++
++    // A stored look counts when it is this race's and sex's. One without a form (the customize and race change screens
++    // send it so) is the first form's.
++    auto read = [&](bool has, std::array<uint8, CharacterRetailLook::PayloadSize> const& payload, CharacterRetailLook::Look& look)
++    {
++        if (!has || !CharacterRetailLook::ReadPayload(payload.data(), payload.size(), look) || look.race != getRace() || look.sex != getGender())
++            return false;
++        if (!look.form)
++            look.form = first;
++        return look.form == first || look.form == second;
++    };
++    // Characters without a saved pair (made before the forms were saved, or customized, or changed to this race later):
++    // the missing form gets the race's default look, which is a look without choices. Before, nothing happened for them.
++    auto plain = [&](uint8 form)
++    {
++        CharacterRetailLook::Look look;
++        look.race = getRace();
++        look.sex = getGender();
++        look.form = form;
++        return look;
++    };
++    CharacterRetailLook::Look active, parked;
++    if (!read(_hasRetailLook, _retailLook, active))
++        active = plain(first);
++    uint8 const other = active.form == first ? second : first;
++    if (!read(_hasParkedLook, _parkedLook, parked) || parked.form != other)
++        parked = plain(other);
++    CharacterRetailLook::WritePayload(_retailLook.data(), active);
++    CharacterRetailLook::WritePayload(_parkedLook.data(), parked);
++    _hasRetailLook = _hasParkedLook = true;
 +
 +    std::swap(_retailLook, _parkedLook);
 +
