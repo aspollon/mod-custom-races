@@ -202,7 +202,7 @@ customization and the body sliders apart from the five stock bytes, in `characte
 login. `patches/core-race-forms.patch` adds the client's messages (`CMSG_ESTERIA_FORM_LOOK` 0x525, its answer 0x577,
 `SMSG_ESTERIA_RETAIL_LOOK` 0x576, `SMSG_ESTERIA_BODY_SHAPE` 0x575), stores the looks a new character brings,
 sends them with the character list (RLE1, RLP1, BSE1) and to every player in view, and makes Visage (Dracthyr)
-and Two Forms (Worgen, 110690, `data/sql/db-world`) switch between the two saved forms. Ported from CoA Custom's
+and Two Forms (Worgen and Ethereal, 110690, `data/sql/db-world`) switch between the two saved forms. Ported from CoA Custom's
 `races-core.patch` (CoA Custom 1.9.5); the wire format is its `RetailLookWire.h` / `BodyShapeWire.h`, kept verbatim.
 
 A race change, faction change or customization keeps the looks right as well (CoA Custom's own server did not): the
