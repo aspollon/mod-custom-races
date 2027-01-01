@@ -49,11 +49,11 @@ CoACustomRaces.Enable = 1
 #                     module. Off: bots keep the stock races. On: every race in CustomRaces.Races that is not in
 #                     AiPlayerbot.ExcludedBotRaces or AiPlayerbot.CrashingBotRaces can be chosen. Needs a restart;
 #                     bots already created keep their race (delete the bot accounts to renew them).
-#        Default:     0 - Off
-#                     1 - On
+#        Default:     1 - On
+#                     0 - Off
 #
 
-CoACustomRaces.BotsEnable = 0
+CoACustomRaces.BotsEnable = 1
 
 #
 #    CustomRaces.Races
