@@ -1,6 +1,6 @@
 diff --git a/data/sql/updates/pending_db_characters/rev_2026110100000000001_custom_races_forms.sql b/data/sql/updates/pending_db_characters/rev_2026110100000000001_custom_races_forms.sql
 new file mode 100644
-index 00000000..185a7806
+index 0000000000000000000000000000000000000000..185a7806214758d5325d8bcefb926cdd0e30c258
 --- /dev/null
 +++ b/data/sql/updates/pending_db_characters/rev_2026110100000000001_custom_races_forms.sql
 @@ -0,0 +1,9 @@
@@ -14,21 +14,21 @@ index 00000000..185a7806
 +DELETE FROM `character_spell` WHERE `spell` = 110687;
 +INSERT IGNORE INTO `character_spell` (`guid`, `spell`, `specMask`) SELECT `guid`, 110690, 255 FROM `characters` WHERE `race` = 13;
 diff --git a/src/server/coa/AscensionCompat.cpp b/src/server/coa/AscensionCompat.cpp
-index e8213219..eca028ad 100644
+index 0e00e4b8a9d324d15df0651ddadd4c7073286d71..bdb1226905c4246ad4d56bc308272947ed164294 100644
 --- a/src/server/coa/AscensionCompat.cpp
 +++ b/src/server/coa/AscensionCompat.cpp
-@@ -10322,6 +10322,9 @@ public:
+@@ -10989,6 +10989,9 @@ public:
  
-     if (opcode == CMSG_ANTICHEAT_ALERT)
+     if (opcode < firstOpcode || opcode > lastOpcode)
        return true;
 +    // mod-custom-races: the two forms of a Worgen or Dracthyr (0x525) are a regular handler, not an extension packet.
 +    if (opcode == 0x0525)
 +      return true;
  
-     if (std::find(CORE_EXTENSION_OPCODES.begin(), CORE_EXTENSION_OPCODES.end(), opcode) !=
-         CORE_EXTENSION_OPCODES.end())
+     if (opcode == CMSG_ANTICHEAT_ALERT || opcode == CMSG_OBSERVER_ATTESTATION_ANSWER)
+       return true;
 diff --git a/src/server/database/Database/Implementation/CharacterDatabase.cpp b/src/server/database/Database/Implementation/CharacterDatabase.cpp
-index 05ad487e..b5c0b2be 100644
+index 5e9901af4d1814f020b0897c3ff364944f663bd6..4c055302ef438fbaab9d7031a38198cfa31cd9b8 100644
 --- a/src/server/database/Database/Implementation/CharacterDatabase.cpp
 +++ b/src/server/database/Database/Implementation/CharacterDatabase.cpp
 @@ -308,6 +308,24 @@ void CharacterDatabaseConnection::DoPrepareStatements()
@@ -57,7 +57,7 @@ index 05ad487e..b5c0b2be 100644
                       "c.position_x, c.position_y, c.position_z, gm.guildid, c.playerFlags, c.at_login, cp.entry, cp.modelid, cp.level, c.equipmentCache, "
                       "cb.guid, c.extra_flags, cd.genitive, c.extraAppearance FROM characters AS c LEFT JOIN character_pet AS cp ON c.guid = cp.owner AND cp.slot = ? "
 diff --git a/src/server/database/Database/Implementation/CharacterDatabase.h b/src/server/database/Database/Implementation/CharacterDatabase.h
-index 8f3fc2cc..6c3b9450 100644
+index 5623f36b530c94eef606b066298e92a449f8f956..26e92d070c484dba314779fb7c2444df920782a1 100644
 --- a/src/server/database/Database/Implementation/CharacterDatabase.h
 +++ b/src/server/database/Database/Implementation/CharacterDatabase.h
 @@ -48,6 +48,17 @@ enum CharacterDatabaseStatements : uint32
@@ -79,10 +79,10 @@ index 8f3fc2cc..6c3b9450 100644
      CHAR_SEL_CHAR_ZONE,
      CHAR_SEL_CHARACTER_NAME_DATA,
 diff --git a/src/server/game/Entities/Player/Player.cpp b/src/server/game/Entities/Player/Player.cpp
-index b8759ff3..c2326fd2 100644
+index cd2ba7f25c4258a29cb331a72f749d4e64cbf255..75f1e13896f7fccb59ffa7f13ca4e6b41d672628 100644
 --- a/src/server/game/Entities/Player/Player.cpp
 +++ b/src/server/game/Entities/Player/Player.cpp
-@@ -4792,6 +4792,13 @@ void Player::DeleteFromDB(ObjectGuid::LowType lowGuid, uint32 accountId, bool up
+@@ -4796,6 +4796,13 @@ void Player::DeleteFromDB(ObjectGuid::LowType lowGuid, uint32 accountId, bool up
                  stmt->SetData(0, lowGuid);
                  trans->Append(stmt);
  
@@ -96,7 +96,7 @@ index b8759ff3..c2326fd2 100644
                  Corpse::DeleteFromDB(playerGuid, trans);
  
                  sScriptMgr->OnPlayerDeleteFromDB(trans, lowGuid);
-@@ -12815,8 +12822,146 @@ void Player::SendInitialPacketsBeforeAddToMap()
+@@ -12842,8 +12849,146 @@ void Player::SendInitialPacketsBeforeAddToMap()
          SendInitialActionButtons();
  }
  
@@ -244,7 +244,7 @@ index b8759ff3..c2326fd2 100644
  
      GetSession()->ResetTimeSync();
 diff --git a/src/server/game/Entities/Player/Player.h b/src/server/game/Entities/Player/Player.h
-index 010d43a2..8f52f7e4 100644
+index 78dfc1033ebf67e3f94506ffe5ae4d5125b755d8..ba56a097055fc8888f550a1148c32fc2ac55d9e7 100644
 --- a/src/server/game/Entities/Player/Player.h
 +++ b/src/server/game/Entities/Player/Player.h
 @@ -19,6 +19,8 @@
@@ -266,7 +266,7 @@ index 010d43a2..8f52f7e4 100644
      MAX_PLAYER_LOGIN_QUERY
  };
  
-@@ -1151,6 +1156,17 @@ public:
+@@ -1158,6 +1163,17 @@ public:
  
      void SendInitialPacketsBeforeAddToMap();
      void SendInitialPacketsAfterAddToMap();
@@ -284,7 +284,7 @@ index 010d43a2..8f52f7e4 100644
      void SendTransferAborted(uint32 mapid, TransferAbortReason reason, uint8 arg = 0);
      void SendInstanceResetWarning(uint32 mapid, Difficulty difficulty, uint32 time, bool onEnterMap);
  
-@@ -3332,6 +3348,11 @@ private:
+@@ -3344,6 +3360,11 @@ private:
      bool _expectingChangeTransport;
      uint32 _pendingFlightChangeCounter;
      uint32 _mapChangeOrderCounter;
@@ -297,10 +297,10 @@ index 010d43a2..8f52f7e4 100644
  
  void AddItemsSetItem(Player* player, Item* item);
 diff --git a/src/server/game/Entities/Player/PlayerStorage.cpp b/src/server/game/Entities/Player/PlayerStorage.cpp
-index f08ffb90..75f9f382 100644
+index 22f537925a539e190943d38c150620184e06670a..614bacdb2bc2676d36a3617651e5e165decd4bac 100644
 --- a/src/server/game/Entities/Player/PlayerStorage.cpp
 +++ b/src/server/game/Entities/Player/PlayerStorage.cpp
-@@ -5796,6 +5796,9 @@ bool Player::LoadFromDB(ObjectGuid playerGuid, CharacterDatabaseQueryHolder cons
+@@ -5798,6 +5798,9 @@ bool Player::LoadFromDB(ObjectGuid playerGuid, CharacterDatabaseQueryHolder cons
      _LoadBrewOfTheMonth(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_BREW_OF_THE_MONTH));
  
      _LoadCharacterSettings(holder.GetPreparedResult(PLAYER_LOGIN_QUERY_LOAD_CHARACTER_SETTINGS));
@@ -311,10 +311,10 @@ index f08ffb90..75f9f382 100644
      // Players are immune to taunt
      ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_TAUNT, true);
 diff --git a/src/server/game/Entities/Player/PlayerUpdates.cpp b/src/server/game/Entities/Player/PlayerUpdates.cpp
-index 7a2ebb3e..44095489 100644
+index 55fc5602045e5e082749c0afe20d2f47d5f845ee..f0d6a871877e0f27874f31e12e60e88cb02388d5 100644
 --- a/src/server/game/Entities/Player/PlayerUpdates.cpp
 +++ b/src/server/game/Entities/Player/PlayerUpdates.cpp
-@@ -1788,6 +1788,8 @@ inline void UpdateVisibilityOf_helper(Player* player, Player* target,
+@@ -1802,6 +1802,8 @@ inline void UpdateVisibilityOf_helper(Player* player, Player* target,
  {
      player->GetObjectVisibilityContainer().LinkWorldObjectVisibility(target);
      v.push_back(target);
@@ -323,7 +323,7 @@ index 7a2ebb3e..44095489 100644
  }
  
  template <class T>
-@@ -1861,6 +1863,12 @@ void Player::UpdateVisibilityOf(WorldObject* target)
+@@ -1875,6 +1877,12 @@ void Player::UpdateVisibilityOf(WorldObject* target)
              target->SendUpdateToPlayer(this);
              GetObjectVisibilityContainer().LinkWorldObjectVisibility(target);
  
@@ -337,10 +337,10 @@ index 7a2ebb3e..44095489 100644
              // caster client send data at target visibility change (adding to
              // client)
 diff --git a/src/server/game/Handlers/CharacterHandler.cpp b/src/server/game/Handlers/CharacterHandler.cpp
-index df14a480..38702f86 100644
+index 697e0c948e8530c5438ed039116ad6e3e14997a2..5fb1aba897a73d557699a5c6b47686b0ffc02054 100644
 --- a/src/server/game/Handlers/CharacterHandler.cpp
 +++ b/src/server/game/Handlers/CharacterHandler.cpp
-@@ -230,6 +230,19 @@ bool LoginQueryHolder::Initialize()
+@@ -231,6 +231,19 @@ bool LoginQueryHolder::Initialize()
      stmt->SetData(0, rawGUID);
      res &= SetPreparedQuery(PLAYER_LOGIN_QUERY_LOAD_OFFLINE_ACHIEVEMENTS_UPDATES, stmt);
  
@@ -360,7 +360,7 @@ index df14a480..38702f86 100644
      uint32 const guidCounter = m_guid.GetCounter();
  
      stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_ACCOUNT_REPUTATIONS);
-@@ -277,6 +290,123 @@ namespace
+@@ -278,6 +291,123 @@ namespace
      }
  }
  
@@ -484,7 +484,7 @@ index df14a480..38702f86 100644
  uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
  {
      std::lock_guard<std::mutex> guard(sCreatedExtraLock);
-@@ -288,8 +418,36 @@ uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
+@@ -289,8 +419,36 @@ uint64 TakeCreatedExtraAppearance(CharacterCreateInfo const* createInfo)
      return value;
  }
  
@@ -522,7 +522,7 @@ index df14a480..38702f86 100644
      WorldPacket data(SMSG_CHAR_ENUM, 100);                  // we guess size
  
      uint8 num = 0;
-@@ -313,6 +471,24 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
+@@ -314,6 +472,24 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
              {
                  _legitCharacters.insert(guid);
                  ++num;
@@ -547,7 +547,7 @@ index df14a480..38702f86 100644
                  uint64 const extra = (*result)[result->GetFieldCount() - 1].Get<uint64>();
                  switch (ExtraAppearanceKind((*result)[2].Get<uint8>()))
                  {
-@@ -342,6 +518,21 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
+@@ -343,6 +519,21 @@ void WorldSession::HandleCharEnum(PreparedQueryResult result)
          data.append(extraWide);
          data << extraWideCount << uint32(0x32455848);   // HXE2
      }
@@ -569,7 +569,7 @@ index df14a480..38702f86 100644
  
      SendPacket(&data);
  }
-@@ -360,7 +551,27 @@ void WorldSession::HandleCharEnumOpcode(WorldPacket& /*recvData*/)
+@@ -361,7 +552,27 @@ void WorldSession::HandleCharEnumOpcode(WorldPacket& /*recvData*/)
      stmt->SetData(0, PET_SAVE_AS_CURRENT);
      stmt->SetData(1, GetAccountId());
  
@@ -598,7 +598,7 @@ index df14a480..38702f86 100644
  }
  
  void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
-@@ -378,6 +589,26 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -379,6 +590,26 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
               >> createInfo->FacialHair
               >> createInfo->OutfitId;
  
@@ -625,7 +625,7 @@ index df14a480..38702f86 100644
      // mod-custom-races: a race of EsteriaAppearance.dll keeps more of its looks: Highmountain Tauren and Earthen a sixth
      // byte (the outfit byte, unused by the core), Haranir a 64-bit number and the mark HRC1 after the packet. A game
      // client without the DLL sends neither; the character then has the first choice of each.
-@@ -724,6 +955,23 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
+@@ -725,6 +956,23 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recvData)
              newChar->SaveToDB(characterTransaction, true, false);
              createInfo->CharCount++;
  
@@ -649,7 +649,7 @@ index df14a480..38702f86 100644
              LoginDatabasePreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_REP_REALM_CHARACTERS);
              stmt->SetData(0, createInfo->CharCount);
              stmt->SetData(1, GetAccountId());
-@@ -1888,6 +2136,16 @@ void WorldSession::HandleCharCustomize(WorldPacket& recvData)
+@@ -1890,6 +2138,16 @@ void WorldSession::HandleCharCustomize(WorldPacket& recvData)
               >> customizeInfo->FacialHair
               >> customizeInfo->Face;
  
@@ -666,7 +666,7 @@ index df14a480..38702f86 100644
      // mod-custom-races: EsteriaAppearance.dll appends the looks beyond the five stock bytes.
      // The stock client ends here; only the patched client sends this extension.
      uint32 const extraSize = recvData.size() - recvData.rpos();
-@@ -1995,6 +2253,8 @@ void WorldSession::HandleCharCustomizeCallback(std::shared_ptr<CharacterCustomiz
+@@ -1997,6 +2255,8 @@ void WorldSession::HandleCharCustomizeCallback(std::shared_ptr<CharacterCustomiz
  
      /// Customize
      Player::Customize(customizeInfo.get(), trans);
@@ -675,7 +675,7 @@ index df14a480..38702f86 100644
  
      /// Name Change and update atLogin flags
      {
-@@ -2198,6 +2458,90 @@ void WorldSession::HandleEquipmentSetUse(WorldPacket& recvData)
+@@ -2200,6 +2460,90 @@ void WorldSession::HandleEquipmentSetUse(WorldPacket& recvData)
      SendPacket(&data);
  }
  
@@ -766,7 +766,7 @@ index df14a480..38702f86 100644
  void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
  {
      std::shared_ptr<CharacterFactionChangeInfo> factionChangeInfo = std::make_shared<CharacterFactionChangeInfo>();
-@@ -2222,6 +2566,14 @@ void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
+@@ -2224,6 +2568,14 @@ void WorldSession::HandleCharFactionOrRaceChange(WorldPacket& recvData)
               >> factionChangeInfo->Face
               >> factionChangeInfo->Race;
  
@@ -781,7 +781,7 @@ index df14a480..38702f86 100644
      // pussywizard:
      if (ObjectAccessor::FindConnectedPlayer(factionChangeInfo->Guid) || sWorldSessionMgr->FindOfflineSessionForCharacterGUID(factionChangeInfo->Guid.GetCounter()))
      {
-@@ -2834,6 +3186,9 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
+@@ -2836,6 +3188,9 @@ void WorldSession::HandleCharFactionOrRaceChangeCallback(std::shared_ptr<Charact
      stmt->SetData(1, lowGuid);
      trans->Append(stmt);
  
@@ -792,7 +792,7 @@ index df14a480..38702f86 100644
  
      LOG_DEBUG("entities.player", "{} (IP: {}) changed race from {} to {}", GetPlayerInfo(), GetRemoteAddress(), oldRace, factionChangeInfo->Race);
 diff --git a/src/server/game/Server/Protocol/Opcodes.cpp b/src/server/game/Server/Protocol/Opcodes.cpp
-index f68e12d0..aec8b4ad 100644
+index f68e12d0a220f2d7b7c7343ed210267164980c2c..aec8b4ad5567e16f1bdc9f6ec24dc35414013592 100644
 --- a/src/server/game/Server/Protocol/Opcodes.cpp
 +++ b/src/server/game/Server/Protocol/Opcodes.cpp
 @@ -1444,6 +1444,10 @@ void OpcodeTable::Initialize()
@@ -807,7 +807,7 @@ index f68e12d0..aec8b4ad 100644
      // -- Handle_NULL is the fallback when the module is disabled) --
      /*0x592*/ DEFINE_HANDLER(CMSG_COA_START_CHALLENGE,                                               STATUS_LOGGEDIN,   PROCESS_INPLACE,        &WorldSession::Handle_NULL                              );
 diff --git a/src/server/game/Server/Protocol/Opcodes.h b/src/server/game/Server/Protocol/Opcodes.h
-index e8c536ba..c09a9de8 100644
+index e8c536ba0d07a228a2a854944194b441c55b29f6..c09a9de8633ae00ee9dafa460284fef3e23d0144 100644
 --- a/src/server/game/Server/Protocol/Opcodes.h
 +++ b/src/server/game/Server/Protocol/Opcodes.h
 @@ -1340,6 +1340,10 @@ enum Opcodes : uint16
@@ -822,10 +822,10 @@ index e8c536ba..c09a9de8 100644
      SMSG_COA_CONFIG                                 = 0x58D,
      SMSG_COA_CHALLENGE_ACTIVE_LIST                  = 0x596,
 diff --git a/src/server/game/Server/WorldSession.h b/src/server/game/Server/WorldSession.h
-index 8e1976ca..364d668f 100644
+index 9b010549675e66c1fcc6eef1d882db9607201280..ccc2162b42e1f8952260bede3870f4f3ea977c32 100644
 --- a/src/server/game/Server/WorldSession.h
 +++ b/src/server/game/Server/WorldSession.h
-@@ -744,7 +744,8 @@ public:                                                 // opcodes handlers
+@@ -746,7 +746,8 @@ public:                                                 // opcodes handlers
      void HandleCharDeleteOpcode(WorldPacket& recvPacket);
      void HandleCharCreateOpcode(WorldPacket& recvPacket);
      void HandlePlayerLoginOpcode(WorldPacket& recvPacket);
@@ -837,7 +837,7 @@ index 8e1976ca..364d668f 100644
      void HandlePlayerLoginToCharOutOfWorld(Player* pCurrChar);
 diff --git a/src/server/shared/BodyShapeWire.h b/src/server/shared/BodyShapeWire.h
 new file mode 100755
-index 00000000..1ac31b47
+index 0000000000000000000000000000000000000000..1ac31b47b84af6d65866340122a5abaa993a951d
 --- /dev/null
 +++ b/src/server/shared/BodyShapeWire.h
 @@ -0,0 +1,113 @@
@@ -956,7 +956,7 @@ index 00000000..1ac31b47
 +#endif
 diff --git a/src/server/shared/RetailLookWire.h b/src/server/shared/RetailLookWire.h
 new file mode 100755
-index 00000000..399abfd0
+index 0000000000000000000000000000000000000000..1fec4bac6d929f7a31426db475e5183e206be7ff
 --- /dev/null
 +++ b/src/server/shared/RetailLookWire.h
 @@ -0,0 +1,122 @@
